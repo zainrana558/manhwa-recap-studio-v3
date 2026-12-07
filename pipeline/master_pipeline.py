@@ -5318,8 +5318,17 @@ def _content_bbox_corner_floodfill(img_bgr, tol=16, keep_thresh=0.985, min_keep_
     # (each pixel compared to its OWN seed's color, not its neighbor's, so
     # it can't leak arbitrarily far through a smooth gradient the way a
     # relative flood-fill was found to when this was first tried).
-    smoothed = cv2.medianBlur(img_bgr, 5)
+    smoothed = cv2.medianBlur(img_bgr, 3)
     mask = np.zeros((h + 2, w + 2), np.uint8)
+    # Protect thin 1-2px black speech-bubble borders on white margins: Canny edges
+    # on the UNBLURRED image are pre-marked as 1 in the flood mask so cv2.floodFill
+    # (which writes 255 and stops at any non-zero mask pixel) can NEVER leak inside
+    # a white speech bubble near the left/right/top/bottom edges.
+    gray_edge = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    edges = cv2.Canny(gray_edge, 35, 110)
+    if edges.any():
+        edges = cv2.dilate(edges, np.ones((3, 3), np.uint8), iterations=1)
+        mask[1:-1, 1:-1][edges > 0] = 1
     flood_img = smoothed.copy()
     loDiff = upDiff = (tol, tol, tol)
     zx = max(12, int(w * 0.08))
@@ -5375,7 +5384,7 @@ def _content_bbox_corner_floodfill(img_bgr, tol=16, keep_thresh=0.985, min_keep_
                           flags=4 | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8))
     m = mask[1:-1, 1:-1]
 
-    is_margin = m > 0
+    is_margin = (m == 255)
     row_frac = is_margin.mean(axis=1)
     col_frac = is_margin.mean(axis=0)
 
@@ -5397,6 +5406,18 @@ def _content_bbox_corner_floodfill(img_bgr, tol=16, keep_thresh=0.985, min_keep_
     # the min-size backstop re-center around a collapsed coordinate
     if x0 >= x1 or y0 >= y1:
         return 0, 0, w, h
+
+    # Outward breathing pad on any trimmed side so edge-adjacent speech bubbles
+    # never sit flush against or get shaved at the crop boundary.
+    pad = max(8, min(14, int(min(w, h) * 0.015)))
+    if x0 > 0:
+        x0 = max(0, x0 - pad)
+    if x1 < w:
+        x1 = min(w, x1 + pad)
+    if y0 > 0:
+        y0 = max(0, y0 - pad)
+    if y1 < h:
+        y1 = min(h, y1 + pad)
 
     min_w, min_h = max(1, int(w * min_keep_frac)), max(1, int(h * min_keep_frac))
     if x1 - x0 < min_w:
@@ -5571,7 +5592,11 @@ def _compose_canvas(crop):
             gg = cv2.cvtColor(np.asarray(crop), cv2.COLOR_RGB2GRAY)
             def _inky(a, b):
                 seg = gg[max(0, a):min(ch, b)]
-                return seg.size and float((np.abs(seg.astype(np.int16) - 245) > 30).mean()) > 0.02
+                if not seg.size:
+                    return False
+                if float((np.abs(seg.astype(np.int16) - 245) > 30).mean()) > 0.004:
+                    return True
+                return float((cv2.Canny(seg, 35, 110) > 0).mean()) > 0.003
             top_inky, bot_inky = _inky(0, band_src), _inky(ch - band_src, ch)
             if not top_inky and not bot_inky:
                 fg_scale = cover_scale; crop_top = overflow // 2; crop_bot = overflow - crop_top
@@ -5896,6 +5921,111 @@ def _clean_source_text(text: str) -> str:
     cleaned = re.sub(r"^[\s,;:.\-—)·|/]+", "", cleaned)
     cleaned = re.sub(r"[\s,;:\-—(·|/]+$", "", cleaned)
     cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    if not re.search(r"[A-Za-z0-9]", cleaned):
+        return ""
+
+    # Repair common OCR word-merge typos ("HADA" -> "HAD A") and glued ellipsis
+    # ("JOLT...I" -> "JOLT... I") so verbatim narration reads cleanly even on
+    # cached OCR transcripts.
+    _MERGED_A_MAP = {
+        "hada": ("had", "a"),
+        "wasa": ("was", "a"),
+        "witha": ("with", "a"),
+        "likea": ("like", "a"),
+        "froma": ("from", "a"),
+        "intoa": ("into", "a"),
+        "nota": ("not", "a"),
+        "gota": ("got", "a"),
+        "hasa": ("has", "a"),
+    }
+    def _fix_merged_a(m):
+        w = m.group(0)
+        pair = _MERGED_A_MAP.get(w.lower())
+        if not pair:
+            return w
+        a, b = pair
+        if w.isupper():
+            return f"{a.upper()} {b.upper()}"
+        if w[0].isupper():
+            return f"{a.capitalize()} {b}"
+        return f"{a} {b}"
+    cleaned = re.sub(
+        r"\b(?:hada|wasa|witha|likea|froma|intoa|nota|gota|hasa)\b",
+        _fix_merged_a,
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"([A-Za-z])(\.{3})([A-Za-z])", r"\1\2 \3", cleaned)
+
+    # Strip leaked comic SFX (leading, trailing, repeated/glued, or standalone)
+    # so TTS does not read out "BOOM CRASH", "HUFF HUFF", "BOOMBOOM", "BEEP BEEP",
+    # "JOLT...", or "HAAAH!!" as dialogue.
+    _STRONG_SFX = {
+        "boom", "booom", "kaboom", "kraboom", "krakoom", "boomboom",
+        "huff", "huffhuff", "beep", "boop", "beepbeep", "jolt",
+        "whoosh", "fwoosh", "swoosh", "swish", "woosh", "vwoosh",
+        "thud", "thump", "thunk", "clang", "clank", "clink", "clunk",
+        "bzzt", "bzzzt", "zzt", "fzzzt", "thwack", "whack", "wham",
+        "shing", "thoom", "kraak", "krash", "krak", "vroom", "brring",
+        "fwip", "fwsh", "fwoom", "vwoom", "ksss", "krsh", "thmp",
+        "screee", "skrrt", "nyoom", "keuack", "acck", "euargh", "euarghh",
+        "euarghhh", "argh", "arghh", "arghhh", "aaargh", "grr", "grrr",
+        "grrrr", "sploosh", "twang", "boing", "sproing", "whirr",
+        "chkk", "tchk", "shkk", "krrk",
+    }
+    _SOFT_SFX = {"crash", "bang", "crack", "smash", "slam", "roar", "pant", "gasp", "sigh", "groan", "hiss", "buzz", "splash", "crunch", "stomp", "clatter", "rumble", "shatter", "rattle", "pop", "snap"}
+    _SCREAM_SFX_RE = re.compile(r"^(?:h+a{2,}h*|a{3,}h+|e+u+a+r+g+h+|u+g+h+|g+r{2,}h*|b+o{2,}m+|k+r+a+k+o*m*|b+z{2,}t+)$", re.IGNORECASE)
+    _GARBLE_SFX_RE = re.compile(r"^(?:GN[A-Z]{1,4}|[A-Z]{0,2}(?:XQ|ZV|JX|QX|ZX|BZ|PZ|CZ|GZ|TZ)[A-Z]{0,2})$")
+    _VALID_GN_WORDS = {"GNAT", "GNATS", "GNAW", "GNAWS", "GNOME", "GNOMES", "GNU"}
+
+    def _is_sfx_tok(tok: str, allow_soft: bool = False) -> bool:
+        core = tok.strip(" .,!?;:\"'()[]-—~*")
+        if not core:
+            return False
+        low = core.lower()
+        low_nodash = low.replace("-", "")
+        if low in _STRONG_SFX or low_nodash in _STRONG_SFX:
+            return True
+        if _SCREAM_SFX_RE.fullmatch(low_nodash):
+            return True
+        # Doubled strong SFX like "boom"+"boom" or "beep"+"beep"
+        if len(low_nodash) >= 6 and len(low_nodash) % 2 == 0:
+            half = low_nodash[:len(low_nodash) // 2]
+            if low_nodash == half + half and (half in _STRONG_SFX or half in _SOFT_SFX):
+                return True
+        # Stylized-SFX uppercase garble (e.g. "GNIO")
+        if core.isupper() and 3 <= len(core) <= 6 and core not in _VALID_GN_WORDS and _GARBLE_SFX_RE.fullmatch(core):
+            return True
+        if allow_soft and low in _SOFT_SFX:
+            return True
+        return False
+
+    _parts = cleaned.split()
+    # Check if the ENTIRE line is SFX (allow soft SFX when all tokens are SFX)
+    if _parts and all(_is_sfx_tok(tok, allow_soft=True) for tok in _parts):
+        # Only drop if at least one token is strong/scream/garble or there are >=2 SFX tokens or punctuation
+        if any(_is_sfx_tok(tok, allow_soft=False) for tok in _parts) or len(_parts) >= 2:
+            return ""
+    # Strip leading SFX / garble tokens (e.g. "BEEP BEEP WITH...", "JOLT... I...", "HAAAH!! GNIO LEVEL UP.")
+    _stripped_lead = False
+    while _parts and _is_sfx_tok(_parts[0], allow_soft=_stripped_lead):
+        _parts.pop(0)
+        _stripped_lead = True
+    # Strip trailing SFX / garble tokens (e.g. "...HUNTERS." BOOM CRASH, "...DEATH. BOOMBOOM")
+    _stripped_tail = False
+    while _parts:
+        last_tok = _parts[-1]
+        prev_is_sfx = len(_parts) >= 2 and _is_sfx_tok(_parts[-2], allow_soft=False)
+        if _is_sfx_tok(last_tok, allow_soft=(_stripped_tail or prev_is_sfx)):
+            _parts.pop()
+            _stripped_tail = True
+        else:
+            break
+    cleaned = " ".join(_parts).strip()
+
+    # Strip stray single-letter OCR orphan after terminal punctuation at end of frame
+    # (e.g. "...DOUBLE DUNGEON! A" -> "...DOUBLE DUNGEON!")
+    cleaned = re.sub(r"([.!?])\s+[A-Za-z]$", r"\1", cleaned).strip()
     if not re.search(r"[A-Za-z0-9]", cleaned):
         return ""
 
@@ -6924,7 +7054,7 @@ def _prewarm_segment_audio(cfg: "PipelineConfig", chapter: "Chapter", segments: 
     # 100-chapter run (load averaged 5.5-5.9 throughout render) -- fewer
     # concurrent connections means less scheduler contention locally AND
     # less chance of tripping Microsoft's endpoint-side throttling.
-    workers = max(2, min(int(os.environ.get("RECAP_TTS_WORKERS", "2")), len(todo)))
+    workers = max(2, min(int(os.environ.get("RECAP_TTS_WORKERS", "6")), len(todo)))
     # Kokoro synthesis is CPU-bound (each worker runs the 82M ONNX model), NOT
     # network-I/O like edge-tts — so a high RECAP_TTS_WORKERS (tuned for
     # edge-tts's parallel connections) just oversubscribes the cores and
@@ -7037,7 +7167,7 @@ def synthesize_segment_audio(cfg: PipelineConfig, chapter: Chapter, tag: str, te
     vtt_path = seg_audio_dir / f"{tag}.vtt"
     word_boundaries = []  # type: list
 
-    async def _run_edge_tts():
+    async def _run_edge_tts(proxy_url=None):
         # Cap the per-attempt wait: a successful synth streams in ~1-2s, so
         # 8s connect / 15s receive never bites a real success but stops a
         # rejected/hung connection from burning edge-tts's 10s/60s defaults
@@ -7049,8 +7179,12 @@ def synthesize_segment_audio(cfg: PipelineConfig, chapter: Chapter, tag: str, te
             tts_voice, tts_rate, tts_pitch = resolve_voice_params(voice)
         except ImportError:
             pass
-        communicate = edge_tts.Communicate(
-            text, tts_voice, rate=tts_rate, pitch=tts_pitch, connect_timeout=8, receive_timeout=15)
+        comm_kwargs = dict(
+            rate=tts_rate, pitch=tts_pitch, connect_timeout=8, receive_timeout=15
+        )
+        if proxy_url:
+            comm_kwargs["proxy"] = proxy_url
+        communicate = edge_tts.Communicate(text, tts_voice, **comm_kwargs)
         submaker = edge_tts.SubMaker()
         with open(raw_path, "wb") as f:
             async for chunk in communicate.stream():
@@ -7084,7 +7218,17 @@ def synthesize_segment_audio(cfg: PipelineConfig, chapter: Chapter, tag: str, te
     # through to the Piper ONNX cascade, which loses the word-boundary sync
     # data entirely. Observed on a 100-chapter run: ~1 edge-tts failure per
     # 2 chapters, all currently falling back to Piper on the first miss.
-    EDGE_TTS_ATTEMPTS = 2
+    proxy_pool = None
+    try:
+        from edge_proxy_pool import get_edge_proxy_pool
+        _cand_pool = get_edge_proxy_pool()
+        if _cand_pool.enabled:
+            proxy_pool = _cand_pool
+    except Exception as _pe:
+        log.debug("[edge-proxy] pool unavailable, using direct: %s", _pe)
+
+    EDGE_TTS_ATTEMPTS = 4 if proxy_pool is not None else 2
+    tried_proxies = set()
     # Throttle-wave short-circuit: if edge-tts has been failing in a cluster,
     # don't even attempt it — go straight to Piper for the cooldown window.
     with _EDGE_TTS_WAVE_LOCK:
@@ -7093,9 +7237,14 @@ def synthesize_segment_audio(cfg: PipelineConfig, chapter: Chapter, tag: str, te
         if _wave_active:
             failures.append("edge-tts: skipped (throttle-wave cooldown -> Piper)")
             break
+        chosen_proxy = None
+        if proxy_pool is not None and attempt < EDGE_TTS_ATTEMPTS:
+            chosen_proxy = proxy_pool.acquire(exclude=tried_proxies)
+            if chosen_proxy:
+                tried_proxies.add(chosen_proxy)
         try:
             word_boundaries.clear()
-            asyncio.run(_run_edge_tts())
+            asyncio.run(_run_edge_tts(proxy_url=chosen_proxy))
             if not raw_path.exists() or raw_path.stat().st_size < 100:
                 raise RuntimeError("edge-tts produced empty or invalid audio file")
             raw_dur = get_audio_duration(raw_path)
@@ -7105,28 +7254,36 @@ def synthesize_segment_audio(cfg: PipelineConfig, chapter: Chapter, tag: str, te
             if not _audio_qa(tmp_path, allow_silence=False):
                 raise RuntimeError("edge-tts output failed audio QA")
             os.replace(tmp_path, final_path)
+            if proxy_pool is not None and chosen_proxy:
+                proxy_pool.report_success(chosen_proxy)
             with _EDGE_TTS_WAVE_LOCK:  # success -> wave is over
                 _EDGE_TTS_WAVE["consec_fail"] = 0
                 _EDGE_TTS_WAVE["skip_until"] = 0.0
             return final_path, False, (word_boundaries or None)
         except Exception as e:
-            failures.append(f"edge-tts (attempt {attempt}/{EDGE_TTS_ATTEMPTS}): {e}")
-            _tripped = False
-            with _EDGE_TTS_WAVE_LOCK:
-                _EDGE_TTS_WAVE["consec_fail"] += 1
-                if (_EDGE_TTS_WAVE["consec_fail"] >= _EDGE_TTS_WAVE_THRESHOLD
-                        and _EDGE_TTS_WAVE["skip_until"] < time.time()):
-                    _EDGE_TTS_WAVE["skip_until"] = time.time() + _EDGE_TTS_WAVE_COOLDOWN
-                    _tripped = True
-            if _tripped:
-                log.warning("[%s] edge-tts throttle wave detected (%d consecutive failures) — "
-                            "routing all segments to Piper for %.0fs",
-                            chapter.tag, _EDGE_TTS_WAVE_THRESHOLD, _EDGE_TTS_WAVE_COOLDOWN)
+            via = chosen_proxy or "direct"
+            failures.append(f"edge-tts ({via}, attempt {attempt}/{EDGE_TTS_ATTEMPTS}): {e}")
+            if proxy_pool is not None and chosen_proxy:
+                proxy_pool.report_failure(chosen_proxy)
             if attempt < EDGE_TTS_ATTEMPTS:
-                log.info("[%s] edge-tts attempt %d/%d failed for segment %s (%s) — retrying",
-                          chapter.tag, attempt, EDGE_TTS_ATTEMPTS, tag, e)
-                time.sleep(random.uniform(0.3, 0.9) + 0.4 * attempt)
+                log.info("[%s] edge-tts attempt %d/%d via %s failed for segment %s (%s) — rotating/retrying",
+                          chapter.tag, attempt, EDGE_TTS_ATTEMPTS, via, tag, e)
+                if not chosen_proxy:
+                    time.sleep(random.uniform(0.3, 0.9) + 0.4 * attempt)
             else:
+                # Only count toward throttle-wave breaker when ALL attempts
+                # (all rotating proxies + direct) fail for this segment.
+                _tripped = False
+                with _EDGE_TTS_WAVE_LOCK:
+                    _EDGE_TTS_WAVE["consec_fail"] += 1
+                    if (_EDGE_TTS_WAVE["consec_fail"] >= _EDGE_TTS_WAVE_THRESHOLD
+                            and _EDGE_TTS_WAVE["skip_until"] < time.time()):
+                        _EDGE_TTS_WAVE["skip_until"] = time.time() + _EDGE_TTS_WAVE_COOLDOWN
+                        _tripped = True
+                if _tripped:
+                    log.warning("[%s] edge-tts throttle wave detected (%d consecutive segment failures) — "
+                                "routing all segments to Piper for %.0fs",
+                                chapter.tag, _EDGE_TTS_WAVE_THRESHOLD, _EDGE_TTS_WAVE_COOLDOWN)
                 log.warning("[%s] edge-tts failed for segment %s after %d attempts (%s) — attempting Piper ONNX fallback",
                             chapter.tag, tag, EDGE_TTS_ATTEMPTS, e)
         finally:
@@ -7611,7 +7768,7 @@ def render_chapter(
             "-i", str(audio_path),
             "-vf", video_filters,
             "-map", "0:v", "-map", "1:a",
-            "-c:v", "libx264", "-preset", "superfast", "-tune", _tune, "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "ultrafast", "-tune", _tune, "-crf", "20", "-pix_fmt", "yuv420p",
             "-vsync", "vfr",
             "-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(AUDIO_SAMPLE_RATE),
             "-shortest",
@@ -7630,18 +7787,36 @@ def render_chapter(
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list),
             "-vf", video_filters,
-            "-c:v", "libx264", "-preset", "superfast", "-tune", _tune, "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "ultrafast", "-tune", _tune, "-crf", "20", "-pix_fmt", "yuv420p",
             "-vsync", "vfr",
             "-f", "mp4",
             str(tmp_path),
         ]
 
-    try:
-        run_ffmpeg(cmd)
-    except RuntimeError as e:
-        log.error("[%s] concat render failed: %s", chapter.tag, e)
-        tmp_path.unlink(missing_ok=True)
-        return None
+    use_cv_kenburns = getattr(cfg, "motion", "none") == "kenburns"
+    if use_cv_kenburns:
+        # Build optional post-warp filter (watermark / subtitle overlay only; scaling/fps already 1920x1080 @ FPS)
+        kb_extra_vf = None
+        ok_kb = _render_kenburns_chapter(
+            frame_paths=frame_paths,
+            frame_durations=frame_durations,
+            audio_path=audio_path if has_audio else None,
+            extra_vf=kb_extra_vf,
+            tmp_path=tmp_path,
+            fps=FPS,
+        )
+        if not ok_kb:
+            log.error("[%s] OpenCV Ken Burns render failed", chapter.tag)
+            tmp_path.unlink(missing_ok=True)
+            return None
+        log.info("[%s] rendered single-pass %dfps sub-pixel Ken Burns (%d panels)", chapter.tag, FPS, len(frame_paths))
+    else:
+        try:
+            run_ffmpeg(cmd)
+        except RuntimeError as e:
+            log.error("[%s] concat render failed: %s", chapter.tag, e)
+            tmp_path.unlink(missing_ok=True)
+            return None
 
     concat_list.unlink(missing_ok=True)
 
@@ -7689,11 +7864,7 @@ def render_chapter(
         )
         return None
 
-    if getattr(cfg, "motion", "none") == "kenburns":
-        if _apply_motion(tmp_path):
-            log.info("[%s] applied Ken Burns motion pass", chapter.tag)
-        else:
-            log.warning("[%s] Ken Burns motion pass failed — keeping the static render", chapter.tag)
+    # Ken Burns is now rendered directly in single-pass 30fps sub-pixel mode above.
 
     atomic_promote(tmp_path, out_path)
     log.info("[%s] chapter video rendered + QA-validated -> %s", chapter.tag, out_path.name)
@@ -7723,24 +7894,196 @@ def _load_excluded_frames(cfg: "PipelineConfig") -> "set":
     return out
 
 
-def _apply_motion(video_path: Path) -> bool:
-    """Ken Burns as a SECOND pass on an already-rendered, QA-passed chapter mp4.
 
-    Upscales the frame ~13% and slowly pans a 1920x1080 window around inside
-    that margin on a slow Lissajous path — reads as a gentle drifting camera.
-    Audio is stream-copied and the frame timing is never touched, so this
-    cannot desync anything (the reason it is NOT a filter in the concat
-    render). Rewrites video_path in place. Returns False on any failure so
-    the caller can fall back to the static cut.
+def _fit_panel_to_canvas(img, target_w: int, target_h: int):
+    """Letterbox/fit an image onto a target_w x target_h black canvas (exact match to ffmpeg pad)."""
+    import cv2
+    import numpy as np
+    h, w = img.shape[:2]
+    if w == target_w and h == target_h:
+        return img
+    scale = min(target_w / float(w), target_h / float(h))
+    nw = max(1, int(round(w * scale)))
+    nh = max(1, int(round(h * scale)))
+    interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+    resized = cv2.resize(img, (nw, nh), interpolation=interp)
+    canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
+    ox = (target_w - nw) // 2
+    oy = (target_h - nh) // 2
+    canvas[oy:oy + nh, ox:ox + nw] = resized
+    return canvas
+
+
+def _warp_kenburns_frame(canvas, u: float, mode: int, target_w: int, target_h: int):
+    """True 32-bit floating-point sub-pixel Ken Burns warp (zero integer jitter!)."""
+    import math
+    import cv2
+    import numpy as np
+    # Smooth subtle ease-in-out blend (75% linear + 25% cosine ease so motion feels steady & fluid)
+    eased = 0.75 * u + 0.25 * (0.5 - 0.5 * math.cos(math.pi * u))
+    if mode == 0:
+        # Gentle cinematic slow zoom-in: 1.00 -> 1.07
+        z = 1.0 + 0.07 * eased
+        dx, dy = 0.0, 0.0
+    elif mode == 1:
+        # Gentle cinematic slow zoom-out: 1.07 -> 1.00
+        z = 1.07 - 0.07 * eased
+        dx, dy = 0.0, 0.0
+    elif mode == 2:
+        # Subtle left -> right drift at 1.06x zoom
+        z = 1.06
+        max_dx = (target_w * (z - 1.0)) * 0.36
+        dx = -max_dx + (2.0 * max_dx * eased)
+        dy = 0.0
+    else:
+        # Subtle right -> left drift at 1.06x zoom
+        z = 1.06
+        max_dx = (target_w * (z - 1.0)) * 0.36
+        dx = max_dx - (2.0 * max_dx * eased)
+        dy = 0.0
+
+    tx = (target_w * (1.0 - z)) * 0.5 + dx
+    ty = (target_h * (1.0 - z)) * 0.5 + dy
+    M = np.array([[z, 0.0, tx], [0.0, z, ty]], dtype=np.float32)
+    return cv2.warpAffine(
+        canvas, M, (target_w, target_h),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+
+
+def _render_kenburns_chapter(
+    frame_paths: List[Path],
+    frame_durations: List[float],
+    audio_path: Optional[Path],
+    extra_vf: Optional[str],
+    tmp_path: Path,
+    fps: int = 30,
+) -> bool:
+    """Single-pass 30fps true sub-pixel Ken Burns renderer directly from crisp
+    uncompressed panel images (zero double compression, zero zoompan jitter,
+    zero macroblocking). Includes smooth 0.20s crossfade between panels.
     """
-    over = 1.13
-    sw, sh = int(round(CANVAS_W * over / 2) * 2), int(round(CANVAS_H * over / 2) * 2)
-    mx, my = (sw - CANVAS_W) / 2.0, (sh - CANVAS_H) / 2.0
+    import cv2
+    import numpy as np
+
+    has_audio = bool(audio_path and audio_path.exists())
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-pix_fmt", "bgr24",
+        "-s", f"{CANVAS_W}x{CANVAS_H}",
+        "-r", str(fps),
+        "-i", "-",
+    ]
+    if has_audio:
+        cmd += ["-i", str(audio_path)]
+
+    if extra_vf:
+        cmd += ["-vf", extra_vf]
+
+    cmd += [
+        "-map", "0:v",
+    ]
+    if has_audio:
+        cmd += ["-map", "1:a"]
+
+    cmd += [
+        "-c:v", "libx264", "-preset", "veryfast", "-tune", "film",
+        "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+    ]
+    if has_audio:
+        cmd += ["-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(AUDIO_SAMPLE_RATE), "-shortest"]
+    cmd += ["-f", "mp4", str(tmp_path)]
+
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    assert proc.stdin is not None
+
+    fade_frames = max(2, int(round(0.20 * fps)))  # silky 0.20s crossfade between panels
+    cum_time = 0.0
+    emitted = 0
+    prev_tail_frame = None
+
+    try:
+        for idx, (fp, dur) in enumerate(zip(frame_paths, frame_durations)):
+            cum_time += float(dur)
+            target_total = max(emitted + 1, int(round(cum_time * fps)))
+            n_frames = target_total - emitted
+            emitted = target_total
+
+            raw = cv2.imread(str(fp), cv2.IMREAD_COLOR)
+            if raw is None:
+                canvas = np.zeros((CANVAS_H, CANVAS_W, 3), dtype=np.uint8)
+            else:
+                canvas = _fit_panel_to_canvas(raw, CANVAS_W, CANVAS_H)
+
+            mode = idx % 4
+            denom = max(1, n_frames - 1)
+            local_fade = min(fade_frames, n_frames // 3) if prev_tail_frame is not None else 0
+
+            last_frame = None
+            for f in range(n_frames):
+                u = f / float(denom)
+                cur = _warp_kenburns_frame(canvas, u, mode, CANVAS_W, CANVAS_H)
+                if f < local_fade and prev_tail_frame is not None:
+                    alpha = (f + 1) / float(local_fade + 1)
+                    out_frame = cv2.addWeighted(prev_tail_frame, 1.0 - alpha, cur, alpha, 0.0)
+                else:
+                    out_frame = cur
+                proc.stdin.write(out_frame.tobytes())
+                last_frame = cur
+            prev_tail_frame = last_frame
+
+        proc.stdin.close()
+        stderr_data = proc.stderr.read() if proc.stderr else b""
+        rc = proc.wait()
+        if rc != 0:
+            log.error("OpenCV Ken Burns ffmpeg pipe failed (rc=%d): %s", rc, stderr_data.decode("utf-8", "ignore")[-400:])
+            return False
+        return True
+    except Exception as e:
+        log.error("OpenCV Ken Burns render error: %s", e)
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            proc.kill()
+            proc.wait()
+        except Exception:
+            pass
+        return False
+
+
+
+def _apply_motion(video_path: Path) -> bool:
+    """Silky 30fps sub-pixel Ken Burns as a SECOND pass on an already-rendered,
+    QA-passed chapter mp4.
+
+    Why the previous implementation was choppy:
+      1) It kept the static slideshow's low FPS (4-12 fps) instead of converting
+         to constant 30 fps before applying motion.
+      2) FFmpeg `crop` on yuv420p snaps x/y to 2-pixel chroma increments,
+         producing visible staircase jitter on slow pans.
+
+    Fix:
+      - Convert stream to constant 30 fps (`fps=30`) BEFORE motion.
+      - Supersample 1.5x (`2880x1620`) so `zoompan` samples smoothly at
+        sub-pixel precision and downscales cleanly to 1920x1080.
+      - Use `d=1:fps=30` (1 output frame per 30fps input frame) so audio/video
+        duration and sync are preserved to the exact frame (`-c:a copy`).
+      - Gentle cinematic slow breathing zoom (1.02x <-> 1.10x) + soft drift.
+    """
+    ss_w = int(round(CANVAS_W * 1.5 / 2) * 2)
+    ss_h = int(round(CANVAS_H * 1.5 / 2) * 2)
     vf = (
-        f"scale={sw}:{sh},"
-        f"crop={CANVAS_W}:{CANVAS_H}:"
-        f"'(in_w-{CANVAS_W})/2 + {mx * 0.75:.1f}*sin(t*0.33)':"
-        f"'(in_h-{CANVAS_H})/2 + {my * 0.75:.1f}*sin(t*0.24 + 1.1)'"
+        f"fps={FPS},"
+        f"scale={ss_w}:{ss_h}:flags=bilinear,"
+        f"zoompan=z='1.06+0.04*sin(in/90)'"
+        f":x='(iw-iw/zoom)/2+(iw-iw/zoom)*0.28*sin(in/130)'"
+        f":y='(ih-ih/zoom)/2+(ih-ih/zoom)*0.22*cos(in/160)'"
+        f":d=1:s={CANVAS_W}x{CANVAS_H}:fps={FPS},"
+        f"format=yuv420p"
     )
     out = video_path.with_suffix(".motion.mp4")
     out.unlink(missing_ok=True)
@@ -7749,7 +8092,7 @@ def _apply_motion(video_path: Path) -> bool:
             "ffmpeg", "-y", "-i", str(video_path),
             "-vf", vf,
             "-c:v", "libx264", "-preset", "veryfast", "-tune", "film",
-            "-crf", "20", "-pix_fmt", "yuv420p",
+            "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-c:a", "copy", "-f", "mp4", str(out),
         ])
     except RuntimeError as e:
@@ -8328,15 +8671,15 @@ def cleanup_temp(cfg: PipelineConfig) -> None:
 def run_pipeline(cfg: PipelineConfig) -> None:
     _RECAP_SEEN_HASHES.clear()
     _RECAP_SEEN_SET.clear()
-    if getattr(cfg, "motion_style", "none") == "kenburns" and FPS < 24:
-        globals()["FPS"] = 24
+    if getattr(cfg, "motion", "none") == "kenburns" and FPS < 60:
+        globals()["FPS"] = 60
     _spd = max(0.5, min(2.0, float(os.environ.get("RECAP_KOKORO_SPEED", "1.0") or 1.0)))
     if abs(_spd - 1.0) > 0.01:
         globals()["MIN_FRAME_DURATION"] = max(1.2, round(2.4 / _spd, 2))
     _sil_env = os.environ.get("RECAP_SILENT_FRAME_DURATION")
     if _sil_env:
         try:
-            globals()["SILENT_FRAME_DURATION"] = max(0.8, min(6.0, float(_sil_env)))
+            globals()["SILENT_FRAME_DURATION"] = max(0.1, min(30.0, float(_sil_env)))
         except ValueError:
             pass
     if getattr(cfg, "narration_style", "verbatim") == "dramatic" and not os.environ.get("RECAP_KOKORO_SENT_PAUSE"):
@@ -8793,7 +9136,7 @@ def run_pipeline(cfg: PipelineConfig) -> None:
 
                 if is_silent_segment:
                     # Pacing safeguard: apply shortened duration for silent frames, and compress if consecutive > 2
-                    base_silent_dur = 1.0 if consecutive_silent > 2 else SILENT_FRAME_DURATION
+                    base_silent_dur = min(1.0, SILENT_FRAME_DURATION) if consecutive_silent > 2 else SILENT_FRAME_DURATION
                     target_dur = max(0.5, len(positions) * base_silent_dur)
                     if abs(duration - target_dur) > 0.05:
                         audio_path_seg = cfg.temp_audio_dir / chapter.tag / f"{tag}_silent_paced.wav"

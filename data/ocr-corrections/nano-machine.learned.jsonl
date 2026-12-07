@@ -1,16 +1,28 @@
-{"from": "WOS", "to": "SOME", "kind": "tok", "weight": 5.4, "count": 6, "first": 1795182474, "last": 1795462236, "src": {"parseq-crop": 6}}
+{"from": "WOS", "to": "SOME", "kind": "tok", "weight": 7.2, "count": 8, "first": 1795182474, "last": 1795697905, "src": {"parseq-crop": 8}}
+{"from": "ZITT", "to": "BETTE", "kind": "tok", "weight": 3.6, "count": 4, "first": 1795182904, "last": 1795698298, "src": {"parseq-crop": 4}}
+{"from": "KOTN", "to": "SMALL", "kind": "tok", "weight": 3.6, "count": 4, "first": 1795465823, "last": 1795701611, "src": {"parseq-crop": 4}}
 {"from": "CHNOHS", "to": "SHOULD", "kind": "tok", "weight": 3.45, "count": 5, "first": 1788982806, "last": 1795004980, "src": {"tight-unclip": 3, "parseq-crop": 2}}
 {"from": "DIF", "to": "IF", "kind": "tok", "weight": 3.0, "count": 3, "first": 1788978593, "last": 1788983282, "src": {"got-ocr2": 3}}
-{"from": "ZITT", "to": "BETTE", "kind": "tok", "weight": 2.7, "count": 3, "first": 1795182904, "last": 1795462632, "src": {"parseq-crop": 3}}
+{"from": "SIH", "to": "THIS", "kind": "tok", "weight": 2.9, "count": 4, "first": 1788984867, "last": 1795705029, "src": {"tight-unclip": 2, "parseq-crop": 2}}
+{"from": "IUIHLL", "to": "BANK", "kind": "tok", "weight": 2.7, "count": 3, "first": 1795457152, "last": 1795696896, "src": {"parseq-crop": 3}}
+{"from": "KUGH", "to": "CRIER", "kind": "tok", "weight": 2.7, "count": 3, "first": 1795458584, "last": 1795698282, "src": {"parseq-crop": 3}}
+{"from": "SSO", "to": "LOSS", "kind": "tok", "weight": 2.7, "count": 3, "first": 1795458758, "last": 1795698450, "src": {"parseq-crop": 3}}
+{"from": "SSIX", "to": "EXISTS", "kind": "tok", "weight": 2.7, "count": 3, "first": 1795194173, "last": 1795709012, "src": {"parseq-crop": 3}}
 {"from": "EWIH", "to": "HIM", "kind": "tok", "weight": 2.35, "count": 3, "first": 1788984164, "last": 1795182170, "src": {"tight-unclip": 1, "parseq-crop": 2}}
-{"from": "SIH", "to": "THIS", "kind": "tok", "weight": 2.0, "count": 3, "first": 1788984867, "last": 1795469137, "src": {"tight-unclip": 2, "parseq-crop": 1}}
+{"from": "IESISONDKH", "to": "HYPNOSIS", "kind": "tok", "weight": 2.0, "count": 4, "first": 1795464583, "last": 1795700323, "src": {"tight-unclip": 2, "paddle-variant": 2}}
 {"from": "WOINVHD", "to": "PHANTOM", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795182813, "last": 1795458521, "src": {"parseq-crop": 2}}
-{"from": "IUIHLL", "to": "BANK", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795457152, "last": 1795461217, "src": {"parseq-crop": 2}}
 {"from": "HHGHE", "to": "THOUGH", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795457508, "last": 1795461567, "src": {"parseq-crop": 2}}
-{"from": "KUGH", "to": "CRIER", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795458584, "last": 1795462615, "src": {"parseq-crop": 2}}
-{"from": "SSO", "to": "LOSS", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795458758, "last": 1795462781, "src": {"parseq-crop": 2}}
-{"from": "KOTN", "to": "SMALL", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795465823, "last": 1795465834, "src": {"parseq-crop": 2}}
-{"from": "SSIX", "to": "EXISTS", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795194173, "last": 1795473060, "src": {"parseq-crop": 2}}
+{"from": "SNNOG", "to": "YOUNG", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795464916, "last": 1795700666, "src": {"parseq-crop": 2}}
+{"from": "SIHWG", "to": "SOMETHING", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795466174, "last": 1795701959, "src": {"parseq-crop": 2}}
+{"from": "EPED", "to": "POD", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795466782, "last": 1795702591, "src": {"parseq-crop": 2}}
+{"from": "IEDDOS", "to": "STOPPED", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795467534, "last": 1795703371, "src": {"parseq-crop": 2}}
+{"from": "IIHIIN", "to": "NIGHT", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795467922, "last": 1795703767, "src": {"parseq-crop": 2}}
+{"from": "DRNCON'S", "to": "DWELLING", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795470134, "last": 1795706052, "src": {"parseq-crop": 2}}
+{"from": "WOPTH", "to": "WORTH", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795470280, "last": 1795706205, "src": {"parseq-crop": 2}}
+{"from": "EMTSOTG", "to": "CLOSELY", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795470397, "last": 1795706323, "src": {"parseq-crop": 2}}
+{"from": "NASOH", "to": "CHOSEN", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795472807, "last": 1795708757, "src": {"parseq-crop": 2}}
+{"from": "EMMHM", "to": "WHAT", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795473170, "last": 1795709123, "src": {"parseq-crop": 2}}
+{"from": "SNOISNTI", "to": "ILLUSIONS", "kind": "tok", "weight": 1.8, "count": 2, "first": 1795473975, "last": 1795709921, "src": {"parseq-crop": 2}}
 {"from": "WIHI", "to": "WITH", "kind": "tok", "weight": 1.65, "count": 3, "first": 1788985929, "last": 1788988488, "src": {"tight-unclip": 3}}
 {"from": "HIIM", "to": "THIS", "kind": "tok", "weight": 1.65, "count": 3, "first": 1788985929, "last": 1788988488, "src": {"tight-unclip": 3}}
 {"from": "SIH", "to": "IS", "kind": "tok", "weight": 1.55, "count": 2, "first": 1788983496, "last": 1788989352, "src": {"got-ocr2": 1, "tight-unclip": 1}}
@@ -31,6 +43,15 @@
 {"from": "CNOHS", "to": "I", "kind": "tok", "weight": 1.1, "count": 2, "first": 1788985691, "last": 1788996504, "src": {"tight-unclip": 2}}
 {"from": "THSSE", "to": "THESE", "kind": "tok", "weight": 1.1, "count": 2, "first": 1788982381, "last": 1795001985, "src": {"tight-unclip": 2}}
 {"from": "DEWON", "to": "DEMON", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795005241, "last": 1795008729, "src": {"tight-unclip": 2}}
+{"from": "TNYME", "to": "DYER", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795461682, "last": 1795697354, "src": {"tight-unclip": 2}}
+{"from": "JINOWO", "to": "DEMONIC", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795465456, "last": 1795701225, "src": {"tight-unclip": 2}}
+{"from": "THITH", "to": "THIGH", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795466573, "last": 1795702369, "src": {"tight-unclip": 2}}
+{"from": "JELTHM", "to": "WHAT", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795466711, "last": 1795702513, "src": {"tight-unclip": 2}}
+{"from": "AWEUDNS", "to": "SUPREME", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795468680, "last": 1795704558, "src": {"tight-unclip": 2}}
+{"from": "YOY", "to": "YOU", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795469170, "last": 1795705061, "src": {"tight-unclip": 2}}
+{"from": "HIMPH", "to": "LYMPH", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795470350, "last": 1795706276, "src": {"tight-unclip": 2}}
+{"from": "ENCTH", "to": "ZENITH", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795473166, "last": 1795709117, "src": {"tight-unclip": 2}}
+{"from": "HFRAD", "to": "AFRAID", "kind": "tok", "weight": 1.1, "count": 2, "first": 1795474981, "last": 1795710918, "src": {"tight-unclip": 2}}
 {"from": "SNIIS", "to": "THIS", "kind": "tok", "weight": 1.0, "count": 1, "first": 1788981618, "last": 1788981618, "src": {"got-ocr2": 1}}
 {"from": "INOHIIL", "to": "IS", "kind": "tok", "weight": 1.0, "count": 1, "first": 1788982051, "last": 1788982051, "src": {"got-ocr2": 1}}
 {"from": "IIHON", "to": "NOTHING", "kind": "tok", "weight": 1.0, "count": 1, "first": 1788982051, "last": 1788982051, "src": {"got-ocr2": 1}}
@@ -45,7 +66,6 @@
 {"from": "NOK", "to": "BANNING", "kind": "tok", "weight": 1.0, "count": 1, "first": 1788983797, "last": 1788983797, "src": {"got-ocr2": 1}}
 {"from": "EOR", "to": "FOR", "kind": "tok", "weight": 1.0, "count": 2, "first": 1795009833, "last": 1795009835, "src": {"tight-unclip": 1, "paddle-variant": 1}}
 {"from": "'NOSIOD", "to": "POISON", "kind": "tok", "weight": 1.0, "count": 2, "first": 1795183820, "last": 1795183822, "src": {"tight-unclip": 1, "paddle-variant": 1}}
-{"from": "IESISONDKH", "to": "HYPNOSIS", "kind": "tok", "weight": 1.0, "count": 2, "first": 1795464583, "last": 1795464585, "src": {"tight-unclip": 1, "paddle-variant": 1}}
 {"from": "INOOS", "to": "SOON", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795001547, "last": 1795001547, "src": {"parseq-crop": 1}}
 {"from": "HEHNH", "to": "HUH", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795003138, "last": 1795003138, "src": {"parseq-crop": 1}}
 {"from": "DEMGN", "to": "DEMON", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795003398, "last": 1795003398, "src": {"parseq-crop": 1}}
@@ -92,18 +112,8 @@
 {"from": "HOIIONOW", "to": "MONOLITH", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795458137, "last": 1795458137, "src": {"parseq-crop": 1}}
 {"from": "SSTIIS", "to": "SKILLS", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795458373, "last": 1795458373, "src": {"parseq-crop": 1}}
 {"from": "INOH", "to": "THOUGHT", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795459193, "last": 1795459193, "src": {"parseq-crop": 1}}
-{"from": "SNNOG", "to": "YOUNG", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795464916, "last": 1795464916, "src": {"parseq-crop": 1}}
-{"from": "SIHWG", "to": "SOMETHING", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795466174, "last": 1795466174, "src": {"parseq-crop": 1}}
-{"from": "EPED", "to": "POD", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795466782, "last": 1795466782, "src": {"parseq-crop": 1}}
-{"from": "IEDDOS", "to": "STOPPED", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795467534, "last": 1795467534, "src": {"parseq-crop": 1}}
-{"from": "IIHIIN", "to": "NIGHT", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795467922, "last": 1795467922, "src": {"parseq-crop": 1}}
-{"from": "DRNCON'S", "to": "DWELLING", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795470134, "last": 1795470134, "src": {"parseq-crop": 1}}
-{"from": "WOPTH", "to": "WORTH", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795470280, "last": 1795470280, "src": {"parseq-crop": 1}}
-{"from": "EMTSOTG", "to": "CLOSELY", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795470397, "last": 1795470397, "src": {"parseq-crop": 1}}
-{"from": "NASOH", "to": "CHOSEN", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795472807, "last": 1795472807, "src": {"parseq-crop": 1}}
 {"from": "OISN", "to": "THOUGH", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795473056, "last": 1795473056, "src": {"parseq-crop": 1}}
-{"from": "EMMHM", "to": "WHAT", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795473170, "last": 1795473170, "src": {"parseq-crop": 1}}
-{"from": "SNOISNTI", "to": "ILLUSIONS", "kind": "tok", "weight": 0.9, "count": 1, "first": 1795473975, "last": 1795473975, "src": {"parseq-crop": 1}}
+{"from": "APY", "to": "THIN", "kind": "tok", "weight": 0.9, "count": 2, "first": 1795468517, "last": 1795704389, "src": {"paddle-variant": 2}}
 {"from": "EOO", "to": "THIS", "kind": "tok", "weight": 0.55, "count": 1, "first": 1788981389, "last": 1788981389, "src": {"tight-unclip": 1}}
 {"from": "HIIM", "to": "HIE", "kind": "tok", "weight": 0.55, "count": 1, "first": 1788982119, "last": 1788982119, "src": {"tight-unclip": 1}}
 {"from": "'SII", "to": "THIS", "kind": "tok", "weight": 0.55, "count": 1, "first": 1788982287, "last": 1788982287, "src": {"tight-unclip": 1}}
@@ -211,17 +221,7 @@
 {"from": "RILER'S", "to": "REALLY", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795190944, "last": 1795190944, "src": {"tight-unclip": 1}}
 {"from": "UINRESTRAINED", "to": "UNRESTRAINED", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795191995, "last": 1795191995, "src": {"tight-unclip": 1}}
 {"from": "CLULT", "to": "CULT", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795193715, "last": 1795193715, "src": {"tight-unclip": 1}}
-{"from": "TNYME", "to": "DYER", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795461682, "last": 1795461682, "src": {"tight-unclip": 1}}
-{"from": "JINOWO", "to": "DEMONIC", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795465456, "last": 1795465456, "src": {"tight-unclip": 1}}
-{"from": "THITH", "to": "THIGH", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795466573, "last": 1795466573, "src": {"tight-unclip": 1}}
-{"from": "JELTHM", "to": "WHAT", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795466711, "last": 1795466711, "src": {"tight-unclip": 1}}
-{"from": "AWEUDNS", "to": "SUPREME", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795468680, "last": 1795468680, "src": {"tight-unclip": 1}}
-{"from": "YOY", "to": "YOU", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795469170, "last": 1795469170, "src": {"tight-unclip": 1}}
-{"from": "HIMPH", "to": "LYMPH", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795470350, "last": 1795470350, "src": {"tight-unclip": 1}}
-{"from": "ENCTH", "to": "ZENITH", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795473166, "last": 1795473166, "src": {"tight-unclip": 1}}
-{"from": "HFRAD", "to": "AFRAID", "kind": "tok", "weight": 0.55, "count": 1, "first": 1795474981, "last": 1795474981, "src": {"tight-unclip": 1}}
 {"from": "MEAS", "to": "ME", "kind": "tok", "weight": 0.45, "count": 1, "first": 1795002523, "last": 1795002523, "src": {"paddle-variant": 1}}
 {"from": "IILS", "to": "ILL", "kind": "tok", "weight": 0.45, "count": 1, "first": 1795181911, "last": 1795181911, "src": {"paddle-variant": 1}}
 {"from": "IEIE", "to": "III", "kind": "tok", "weight": 0.45, "count": 1, "first": 1795185384, "last": 1795185384, "src": {"paddle-variant": 1}}
 {"from": "DRNCON'S", "to": "DEMONS", "kind": "tok", "weight": 0.45, "count": 1, "first": 1795190980, "last": 1795190980, "src": {"paddle-variant": 1}}
-{"from": "APY", "to": "THIN", "kind": "tok", "weight": 0.45, "count": 1, "first": 1795468517, "last": 1795468517, "src": {"paddle-variant": 1}}

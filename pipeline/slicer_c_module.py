@@ -27,39 +27,45 @@ from pipeline import slicer_b_module as sb
 
 logger = logging.getLogger("slicer_c_module")
 
-_PANEL_SEG_MODEL_PATH = Path(
-    os.environ.get(
-        "RECAP_PANEL_SEG_ONNX",
-        "/home/azureuser/manhwa-recap-studio-v3/pipeline/models/panel-seg/yolo11n_manhwa_panel_seg_v3_640.onnx",
-    )
-)
+_DEFAULT_PANEL_SEG_MODEL_PATH = "/home/azureuser/manhwa-recap-studio-v3/pipeline/models/panel-seg/yolo11n_manhwa_panel_seg_v5_640.onnx"
+_PANEL_SEG_MODEL_PATH = Path(os.environ.get("RECAP_PANEL_SEG_ONNX", _DEFAULT_PANEL_SEG_MODEL_PATH))
+_panel_seg_sessions_cache = {}
 _panel_seg_sessions = None
-_panel_seg_init_tried = False
+
+
+def _resolve_panel_seg_model_path() -> Path:
+    return Path(os.environ.get("RECAP_PANEL_SEG_ONNX", _DEFAULT_PANEL_SEG_MODEL_PATH))
 
 
 def _get_panel_seg_sessions():
-    """Cached 4-worker ORT session pool (4 x intra_op=2 -> 35.3 ms/tile effective on 8-vCPU VM)."""
-    global _panel_seg_sessions, _panel_seg_init_tried
-    if _panel_seg_init_tried:
+    """Cached 4-worker ORT session pool keyed by (resolved_onnx_path, num_sessions, intra_op)."""
+    global _panel_seg_sessions, _PANEL_SEG_MODEL_PATH
+    model_path = _resolve_panel_seg_model_path()
+    _PANEL_SEG_MODEL_PATH = model_path
+    n_workers = 4
+    intra_op = 2
+    cache_key = (str(model_path.resolve()) if model_path.exists() else str(model_path), n_workers, intra_op)
+    if cache_key in _panel_seg_sessions_cache:
+        _panel_seg_sessions = _panel_seg_sessions_cache[cache_key]
         return _panel_seg_sessions
-    _panel_seg_init_tried = True
+    pool = None
     try:
-        if _PANEL_SEG_MODEL_PATH.exists():
+        if model_path.exists():
             import onnxruntime as ort
-            n_workers = 4
             pool = []
             for _ in range(n_workers):
                 opts = ort.SessionOptions()
-                opts.intra_op_num_threads = 2
+                opts.intra_op_num_threads = intra_op
                 opts.inter_op_num_threads = 1
                 opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-                pool.append(ort.InferenceSession(str(_PANEL_SEG_MODEL_PATH), sess_options=opts, providers=["CPUExecutionProvider"]))
-            _panel_seg_sessions = pool
-            logger.info("Loaded YOLO11n-seg v3 ONNX (%dx intra_op=2) from %s", n_workers, _PANEL_SEG_MODEL_PATH.name)
+                pool.append(ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"]))
+            logger.info("Loaded YOLO11n-seg ONNX (%dx intra_op=%d) from %s", n_workers, intra_op, model_path.name)
     except Exception as e:
-        logger.warning("Failed to load YOLO11n-seg v3 ONNX (%s) — will fall back to Slicer_B", e)
-        _panel_seg_sessions = None
-    return _panel_seg_sessions
+        logger.warning("Failed to load YOLO11n-seg ONNX (%s) — will fall back to Slicer_B", e)
+        pool = None
+    _panel_seg_sessions_cache[cache_key] = pool
+    _panel_seg_sessions = pool
+    return pool
 
 
 def _get_panel_seg_session():
@@ -103,7 +109,7 @@ def _nms_xyxy(boxes, scores, iou_thresh=0.45):
     return keep
 
 
-def _infer_tile_yolo11_seg(sess, tile_rgb, conf_thresh=0.65, iou_thresh=0.45, imgsz=640):
+def _infer_tile_yolo11_seg(sess, tile_rgb, conf_thresh=0.55, iou_thresh=0.45, imgsz=640):
     th, tw = tile_rgb.shape[:2]
     if th < 64 or tw < 64:
         return []
@@ -425,7 +431,7 @@ def run_slicer_c_on_chapter(page_paths, chapter_tag="chap_test", known_ocr_map=N
                             precomputed_faces=None, face_dt=0.0, force_split_multi=False,
                             include_crops=False, return_crops=False,
                             return_dropped_ranges=False, include_ocr=False,
-                            conf_thresh=0.65):
+                            conf_thresh=0.55):
     """Phase 4B Slicer_C (v3): Macro-segment pure_gut pre-gating + 2-worker parallel YOLO11n-seg ONNX
     + post-6b orphan reattachment + squeezed-height bubble-only parity + 4-pass convergence safety guard.
     """

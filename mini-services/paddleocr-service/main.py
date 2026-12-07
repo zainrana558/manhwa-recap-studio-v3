@@ -1813,6 +1813,38 @@ def _clean_and_normalize_ocr_text(text: str) -> str:
     t = re.sub(r"\bI\s+L\b(?=\s+[A-Z])", "I'LL", t)
     t = re.sub(r"\b(You|We|They|He|She)\s+l\b(?=\s+[a-z])", r"\1'll", t)
 
+    # Common OCR word-merge typos ("HADA" -> "HAD A", "WASA" -> "WAS A", etc.)
+    _MERGED_A_WORDS = {
+        "hada": ("had", "a"),
+        "wasa": ("was", "a"),
+        "witha": ("with", "a"),
+        "likea": ("like", "a"),
+        "froma": ("from", "a"),
+        "intoa": ("into", "a"),
+        "nota": ("not", "a"),
+        "gota": ("got", "a"),
+        "hasa": ("has", "a"),
+    }
+    def _split_merged_a(m):
+        w = m.group(0)
+        pair = _MERGED_A_WORDS.get(w.lower())
+        if not pair:
+            return w
+        a, b = pair
+        if w.isupper():
+            return f"{a.upper()} {b.upper()}"
+        if w[0].isupper():
+            return f"{a.capitalize()} {b}"
+        return f"{a} {b}"
+    t = re.sub(
+        r"\b(?:hada|wasa|witha|likea|froma|intoa|nota|gota|hasa)\b",
+        _split_merged_a,
+        t,
+        flags=re.IGNORECASE,
+    )
+    # Glued ellipsis between two words ("JOLT...I" -> "JOLT... I")
+    t = re.sub(r"([A-Za-z])(\.{3})([A-Za-z])", r"\1\2 \3", t)
+
     # possessive / contraction 's split off the word by a stray space around
     # the apostrophe ("DEMON' S" / "DRAGON 'S" -> "DEMON'S" / "DRAGON'S").
     t = re.sub(r"\b([A-Za-z]{2,})'\s+([Ss])\b", r"\1'\2", t)

@@ -257,7 +257,7 @@ export function MangaConfig({ manga, onBack, onJobCreated }: MangaConfigProps) {
           narrate: narrationStyle !== "verbatim",
           narrationStyle,
           narrationSpeed,
-          silentPanelDuration: parseFloat(silentPanelDuration) || 2.4,
+          silentPanelDuration: (() => { const n = parseFloat(silentPanelDuration); return Number.isFinite(n) && n > 0 ? Math.max(0.1, Math.min(30, n)) : 2.4; })(),
           frameStyle,
           bgmVolume,
           includeIntro,
@@ -719,25 +719,60 @@ export function MangaConfig({ manga, onBack, onJobCreated }: MangaConfigProps) {
           </div>
 
           {/* Non-dialogue / silent panel hold duration */}
-          <div className="flex items-center justify-between gap-4 p-3">
-            <div className="space-y-0.5 min-w-0">
-              <Label className="flex items-center gap-2 text-sm font-medium">
-                <Gauge className="h-3.5 w-3.5 text-muted-foreground" />
-                Non-dialogue panel hold
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                How long silent / action panels stay on screen (higher keeps art readable at 2x playback).
-              </p>
+          <div className="p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5 min-w-0">
+                <Label htmlFor="silent-panel-duration" className="flex items-center gap-2 text-sm font-medium">
+                  <Gauge className="h-3.5 w-3.5 text-muted-foreground" />
+                  Non-dialogue panel hold
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Set any custom duration in seconds (0.1s – 30s) for silent / action panels.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Input
+                  id="silent-panel-duration"
+                  type="number"
+                  inputMode="decimal"
+                  min={0.1}
+                  max={30}
+                  step={0.1}
+                  value={silentPanelDuration}
+                  onChange={(e) => setSilentPanelDuration(e.target.value)}
+                  onBlur={() => {
+                    const n = parseFloat(silentPanelDuration);
+                    if (!Number.isFinite(n) || n <= 0) {
+                      setSilentPanelDuration("2.4");
+                    } else {
+                      setSilentPanelDuration(String(Math.round(Math.max(0.1, Math.min(30, n)) * 10) / 10));
+                    }
+                  }}
+                  className="w-24 text-right tabular-nums"
+                  placeholder="2.4"
+                />
+                <span className="text-xs text-muted-foreground font-medium">sec</span>
+              </div>
             </div>
-            <Select value={silentPanelDuration} onValueChange={setSilentPanelDuration}>
-              <SelectTrigger className="w-36 shrink-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1.5">Snappy (1.5s)</SelectItem>
-                <SelectItem value="2.4">Balanced (2.4s)</SelectItem>
-                <SelectItem value="3.2">Relaxed (3.2s)</SelectItem>
-                <SelectItem value="4.0">Slow (4.0s)</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["0.5", "1.0", "1.5", "2.4", "3.2", "4.0"].map((preset) => {
+                const active = parseFloat(silentPanelDuration) === parseFloat(preset);
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setSilentPanelDuration(preset)}
+                    className={`px-2 py-0.5 rounded-md text-xs border transition-colors ${
+                      active
+                        ? "bg-primary/15 border-primary/40 text-primary font-medium"
+                        : "bg-muted/30 border-border/60 text-muted-foreground hover:text-foreground hover:border-border"
+                    }`}
+                  >
+                    {preset}s
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Panel framing style */}

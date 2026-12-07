@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       ? (body.narrationSpeed as string)
       : "normal";
     const rawSilent = typeof body.silentPanelDuration === "number" ? body.silentPanelDuration : parseFloat(String(body.silentPanelDuration ?? ""));
-    const silentPanelDuration = Number.isFinite(rawSilent) ? Math.max(0.8, Math.min(6.0, rawSilent)) : 2.4;
+    const silentPanelDuration = Number.isFinite(rawSilent) && rawSilent > 0 ? Math.max(0.1, Math.min(30.0, rawSilent)) : 2.4;
     const frameStyle = (["blur", "cover", "dark"] as const).includes(
       body.frameStyle as never
     )
