@@ -77,7 +77,8 @@ next-env.d.ts
 node_modules
 npm-debug.log*
 pipeline/__pycache__/
-pipeline/models/
+pipeline/models/*
+!pipeline/models/panel-seg/
 pipeline/models/koharu-layout/
 pipeline/piper/
 pipeline/training/dataset_v3/*.log
